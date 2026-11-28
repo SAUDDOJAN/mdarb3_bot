@@ -9,7 +9,7 @@ import { query } from "../database/index.js";
 // ─── Constants & Configuration ───────────────────────────────────────────────
 export const SAGE_GUILD_ID = "1507696012410749030";
 export const SAGE_ORDERS_CHANNEL_ID = "1507705678809272410"; // #📣┊الأوامر
-export const SAGE_VOICE_CHANNEL_ID = "1571540894061039788";  // #🏟️┊سيج-الحلف
+export const SAGE_VOICE_CHANNEL_ID = "1573805145748152370";  // #🏟️┊سيج-الحلف
 export const SAGE_REGISTRATION_CHANNEL_ID = "1507702008906252310"; // #📝┊التسجيل
 export const SAGE_ALLIANCE_MEMBER_ROLE_ID = "1571516616435302410"; // @⚔️ ┃ Alliance Member
 
