@@ -289,7 +289,7 @@ async function processDeliveries(client) {
     }
 
     try {
-      const msg = await channel.send({ content: `<@&${AION2_MEMBER_ROLE_ID}>`, embeds: [embed], allowedMentions: { roles: [AION2_MEMBER_ROLE_ID] } });
+      const msg = await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
       
       // ONLY MARK SENT IF DISCORD API SUCCESS
       await query(`UPDATE aion2_announcement_deliveries SET status = 'SENT', sent_at = NOW(), discord_message_id = $1 WHERE id = $2`, [msg.id, id]);

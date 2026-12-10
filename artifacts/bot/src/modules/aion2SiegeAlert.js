@@ -11,6 +11,9 @@ export const TEST_COMMANDS_CHANNEL_ID = "1290449971639881849"; // #🤖｜الأ
 export const M3RGEEN_ROLE_ID = "1555617080521269368";
 export const VOICE_CHANNEL_ID = "1558947326704226424";
 export const MAIN_GUILD_ID = process.env.MAIN_GUILD_ID || "861355983975874601";
+export const SAGE_GUILD_ID = "1507696012410749030";
+export const SAGE_ORDERS_CHANNEL_ID = "1507705678809272410";
+export const SAGE_ORDERS_CHANNEL_URL = `https://discord.com/channels/${SAGE_GUILD_ID}/${SAGE_ORDERS_CHANNEL_ID}`;
 export const SIEGE_ALLIANCE_INVITE_URL = "https://discord.gg/7sEdUBeWYR";
 export const SIEGE_BANNER_URL =
   "https://raw.githubusercontent.com/SAUDDOJAN/mdarb3_bot/main/artifacts/bot/assets/aion2_siege_banner_v2.jpg";
@@ -147,37 +150,10 @@ export async function resolvePlayerProfile(discordId, interactionUser = null, in
 }
 
 /**
- * Builds the 4 interactive buttons:
- * 1. أنا معكم | 2. يمكن أجي | 3. ما أقدر أجي | 4. نبهني (with counter)
+ * No interactive buttons in M3RGEEN (all RSVP & reminders moved to SIEGE server).
  */
-export function buildSiegeComponents({
-  attendingCount = 0,
-  maybeCount = 0,
-  absentCount = 0,
-  remindCount = 0,
-} = {}) {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId("aion2_siege_attend")
-      .setLabel(`أنا معكم (${attendingCount})`)
-      .setEmoji("✅")
-      .setStyle(ButtonStyle.Success),
-    new ButtonBuilder()
-      .setCustomId("aion2_siege_maybe")
-      .setLabel(`يمكن أجي (${maybeCount})`)
-      .setEmoji("🤔")
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId("aion2_siege_absent")
-      .setLabel(`ما أقدر أجي (${absentCount})`)
-      .setEmoji("❌")
-      .setStyle(ButtonStyle.Danger),
-    new ButtonBuilder()
-      .setCustomId("aion2_siege_remind")
-      .setLabel(`نبهني (${remindCount})`)
-      .setEmoji("🔔")
-      .setStyle(ButtonStyle.Primary)
-  );
+export function buildSiegeComponents() {
+  return null;
 }
 
 /**
@@ -382,182 +358,60 @@ export function formatGregorianDate(unixSeconds) {
 }
 
 /**
- * Builds the Raid-Helper style 3-column Siege announcement embed with class breakdowns,
- * Melee / Ranged / Healers counts, totals, countdowns, and the Abyss banner image.
+ * Resolves the latest SIEGE server announcement URL for a given siegeUnix (fallback to #📣┊الأوامر).
+ */
+async function resolveSageSiegeUrl(siegeUnix) {
+  try {
+    const res = await query(
+      `SELECT message_id, channel_id FROM sage_siege_events WHERE siege_unix = $1 AND is_sample = FALSE ORDER BY created_at DESC LIMIT 1`,
+      [siegeUnix]
+    );
+    if (res.rows[0]?.message_id && res.rows[0]?.channel_id) {
+      return `https://discord.com/channels/${SAGE_GUILD_ID}/${res.rows[0].channel_id}/${res.rows[0].message_id}`;
+    }
+  } catch (_) {}
+  return SAGE_ORDERS_CHANNEL_URL;
+}
+
+/**
+ * Builds the concise redirect-only Siege announcement embed for M3RGEEN server
+ * (same date & timings, no RSVP lists or buttons — directs players to SIEGE server).
  */
 export function buildSiegeAnnouncementEmbed({
   siegeUnix,
   gatheringUnix,
   notes = null,
-  attending = [],
-  maybe = [],
-  absent = [],
-  remindCount = 0,
-  attendeeCount = null,
+  siegeMessageUrl = null,
 }) {
-  const byClass = {
-    Templar: [],
-    Gladiator: [],
-    Assassin: [],
-    Ranger: [],
-    Sorcerer: [],
-    Spiritmaster: [],
-    Cleric: [],
-    Chanter: [],
-    Other: [],
-  };
-
-  for (const player of attending) {
-    const cls = normalizeClassName(player.class_name);
-    if (byClass[cls]) {
-      byClass[cls].push(player);
-    } else {
-      byClass.Other.push(player);
-    }
-  }
-
-  const totalAttending = attendeeCount !== null ? attendeeCount : attending.length;
-  const meleeTotal = MELEE_CLASSES.reduce((sum, cls) => sum + byClass[cls].length, 0);
-  const rangedTotal = RANGED_CLASSES.reduce((sum, cls) => sum + byClass[cls].length, 0);
-  const healersTotal = HEALER_CLASSES.reduce((sum, cls) => sum + byClass[cls].length, 0);
-
+  const targetUrl = siegeMessageUrl || SAGE_ORDERS_CHANNEL_URL;
   const descLines = [
-    "**تعلن قيادة تحالف معرقين عن انطلاق عمليات حصار الأبيس (Artifact Siege).**",
-    "على جميع المقاتلين الالتزام التام بالتوقيتات المحددة والتواجد في الروم الصوتي قبل التجمع.",
-    "",
-    "📍 **مكان التجمع:** `قاعدة الأبيس جانب الكورة المتوهجة`",
-    `🔊 **روم التجمع الصوتي:** التجمع في **سيرفر التحالفات العربية** ([دخول مباشر للروم الصوتي](${SIEGE_ALLIANCE_INVITE_URL}))`,
+    `التسجيل وتأكيد الحضور والتجمع الصوتي للحصار يتم حصراً في **سيرفر السيج**:`,
+    `📣 **[الانتقال لإعلان التسجيل في السيج](${targetUrl})**  •  🛡️ **[دخول سيرفر السيج](${SIEGE_ALLIANCE_INVITE_URL})**`,
   ];
 
   if (notes) {
-    descLines.push("", `📝 **توجيهات القيادة:**\n${notes}`);
+    descLines.push("", `📝 **ملاحظة:** ${notes}`);
   }
 
-  descLines.push("", "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-
-  const embed = new EmbedBuilder()
+  return new EmbedBuilder()
     .setColor(0x992D22)
-    .setTitle("⚔️ إعلان حصار AION 2 | نداء الحرب لكتيبة M3RGEEN")
+    .setTitle("⚔️ إعلان حصار AION 2 | التوجيه لسيرفر السيج")
     .setDescription(descLines.join("\n"))
-    // Row 1: Total Count | Date & Siege Time | Gathering & Remaining Time
     .addFields(
       {
-        name: "👥 إجمالي الحضور",
-        value: `**${totalAttending}** مشارك\n\u200b`,
-        inline: true,
-      },
-      {
         name: "📅 التاريخ ووقت السيج",
-        value: `**${formatGregorianDate(siegeUnix)}**\n⚔️ السيج: **<t:${siegeUnix}:t>**\n\u200b`,
+        value: `**${formatGregorianDate(siegeUnix)}**\n⚔️ السيج: **<t:${siegeUnix}:t>**`,
         inline: true,
       },
       {
         name: "⏳ التجمع والوقت المتبقي",
-        value: `🌀 التجمع: **<t:${gatheringUnix}:t>**\n⏰ المتبقي: **<t:${siegeUnix}:R>**\n\u200b`,
-        inline: true,
-      }
-    )
-    // Row 2: Archetype Summary (Melee | Ranged | Healers)
-    .addFields(
-      {
-        name: "⚔️ Melee",
-        value: `**${meleeTotal}**\n\u200b`,
-        inline: true,
-      },
-      {
-        name: "🏹 Ranged",
-        value: `**${rangedTotal}**\n\u200b`,
-        inline: true,
-      },
-      {
-        name: "💚 Healers & Sup",
-        value: `**${healersTotal}**\n\u200b`,
-        inline: true,
-      }
-    )
-    // Row 3: Tier 1 Classes
-    .addFields(
-      {
-        name: `${CLASS_EMOJIS.Templar} **Templar · Tank (${byClass.Templar.length}) :**`,
-        value: formatClassColumnValue("Templar", byClass.Templar),
-        inline: true,
-      },
-      {
-        name: `${CLASS_EMOJIS.Ranger} **Ranger (${byClass.Ranger.length}) :**`,
-        value: formatClassColumnValue("Ranger", byClass.Ranger),
-        inline: true,
-      },
-      {
-        name: `${CLASS_EMOJIS.Cleric} **Cleric (${byClass.Cleric.length}) :**`,
-        value: formatClassColumnValue("Cleric", byClass.Cleric),
-        inline: true,
-      }
-    )
-    // Row 4: Tier 2 Classes
-    .addFields(
-      {
-        name: `${CLASS_EMOJIS.Gladiator} **Gladiator (${byClass.Gladiator.length}) :**`,
-        value: formatClassColumnValue("Gladiator", byClass.Gladiator),
-        inline: true,
-      },
-      {
-        name: `${CLASS_EMOJIS.Sorcerer} **Sorcerer (${byClass.Sorcerer.length}) :**`,
-        value: formatClassColumnValue("Sorcerer", byClass.Sorcerer),
-        inline: true,
-      },
-      {
-        name: `${CLASS_EMOJIS.Chanter} **Chanter (${byClass.Chanter.length}) :**`,
-        value: formatClassColumnValue("Chanter", byClass.Chanter),
-        inline: true,
-      }
-    )
-    // Row 5: Tier 3 Classes
-    .addFields(
-      {
-        name: `${CLASS_EMOJIS.Assassin} **Assassin (${byClass.Assassin.length}) :**`,
-        value: formatClassColumnValue("Assassin", byClass.Assassin),
-        inline: true,
-      },
-      {
-        name: `${CLASS_EMOJIS.Spiritmaster} **Spiritmaster (${byClass.Spiritmaster.length}) :**`,
-        value: formatClassColumnValue("Spiritmaster", byClass.Spiritmaster),
-        inline: true,
-      },
-      byClass.Other.length > 0
-        ? {
-            name: `${CLASS_EMOJIS.Other} **غير مصنّف (${byClass.Other.length}) :**`,
-            value: formatClassColumnValue("Other", byClass.Other),
-            inline: true,
-          }
-        : {
-            name: "\u200b",
-            value: "\u200b",
-            inline: true,
-          }
-    )
-    // Row 6: Tentative / Absent / Remind counters
-    .addFields(
-      {
-        name: `🤔 يمكن أجي (${maybe.length}) :`,
-        value: formatCompactRsvpList(maybe),
-        inline: true,
-      },
-      {
-        name: `❌ ما أقدر أجي (${absent.length}) :`,
-        value: formatCompactRsvpList(absent),
-        inline: true,
-      },
-      {
-        name: `🔔 مسجلو التنبيه (${remindCount}) :`,
-        value: `**${remindCount}** لاعب *(DM قبل السيج بـ 2.5 ساعة)*`,
+        value: `🌀 التجمع: **<t:${gatheringUnix}:t>**\n⏰ المتبقي: **<t:${siegeUnix}:R>**`,
         inline: true,
       }
     )
     .setImage(SIEGE_BANNER_URL)
-    .setFooter({ text: "تحالف M3RGEEN • جيش المعرقين • اختر حالتك من الأزرار بالأسفل" })
+    .setFooter({ text: "تحالف M3RGEEN • التسجيل والحضور في سيرفر السيج فقط" })
     .setTimestamp();
-
-  return embed;
 }
 
 /**
@@ -656,41 +510,29 @@ async function send1h30mDmReminders(client, siege) {
 }
 
 /**
- * Send 2-Hour channel reminder mentioning confirmed & tentative participants.
+ * Send concise 2-Hour redirect reminder pointing players to the SIEGE server.
  */
 async function send2HourReminder(client, siege) {
   const channel = client.channels.cache.get(siege.channel_id) ?? (await client.channels.fetch(siege.channel_id).catch(() => null));
   if (!channel || !channel.isTextBased()) return;
 
-  const snap = await getSiegeSnapshot(siege.message_id);
-  const participantIds = [...new Set([...snap.attending, ...snap.maybe].map((p) => p.user_id))];
-  const mentionsText = participantIds.length > 0 ? participantIds.map((id) => `<@${id}>`).join(" ") : `<@&${M3RGEEN_ROLE_ID}>`;
+  const siegeMessageUrl = await resolveSageSiegeUrl(Number(siege.siege_unix));
 
   const embed = new EmbedBuilder()
     .setColor(0xE67E22)
-    .setTitle("⏳ تذكير بحرب الحصار (AION 2 Siege) | متبقي ساعتان!")
+    .setTitle("⏳ تذكير بالحصار | متبقي ساعتان")
     .setDescription([
-      "**نداء إلى جميع الأبطال المشاركين في الحصار اليوم:**",
-      `⏰ **موعد انطلاق الحصار:** <t:${siege.siege_unix}:t> (<t:${siege.siege_unix}:R>)`,
-      `🌀 **موعد التجمع (قبل الحدث بـ 2.5 ساعة):** <t:${siege.gathering_unix}:t> (<t:${siege.gathering_unix}:R>)`,
-      `📍 **مكان التجمع:** \`قاعدة الأبيس جانب الكورة المتوهجة\``,
-      `🔊 **الروم الصوتي:** التجمع في **سيرفر التحالفات العربية** ([دخول مباشر للروم الصوتي](${SIEGE_ALLIANCE_INVITE_URL}))`,
-      "",
-      "🛡️ **تذكير بالتعليمات الهامة:**",
-      "• التجمع في الروم الصوتي وقاعدة الأبيس قبل انطلاق الحصار بساعتين ونصف (سارع بالدخول قبل إغلاق الأبيس).",
-      "• تجهيز كافة الجرع والأطعمة وبوفات الحرب والعتاد مسبقاً.",
-      "",
-      `👥 **المشاركون المسجلون (${snap.attending.length} مؤكد • ${snap.maybe.length} محتمل):**`,
-      mentionsText,
+      `⏰ **السيج:** <t:${siege.siege_unix}:t> (<t:${siege.siege_unix}:R>) • 🌀 **التجمع:** <t:${siege.gathering_unix}:t>`,
+      `📣 **[التسجيل والتجمع في سيرفر السيج](${siegeMessageUrl})**  •  🛡️ **[دخول سيرفر السيج](${SIEGE_ALLIANCE_INVITE_URL})**`,
     ].join("\n"))
-    .setFooter({ text: "تحالف M3RGEEN • استعدوا للحرب" })
+    .setFooter({ text: "تحالف M3RGEEN • التجمع والتسجيل في سيرفر السيج" })
     .setTimestamp();
 
   const originalMsg = await channel.messages.fetch(siege.message_id).catch(() => null);
   const payload = {
-    content: `📢 **تنبيه للمشاركين في السيج (متبقي ساعتان):**\n${mentionsText}`,
+    content: `<@&${M3RGEEN_ROLE_ID}>`,
     embeds: [embed],
-    allowedMentions: { parse: ["users", "roles"] },
+    allowedMentions: { roles: [M3RGEEN_ROLE_ID] },
   };
 
   if (originalMsg) {
@@ -703,37 +545,29 @@ async function send2HourReminder(client, siege) {
 }
 
 /**
- * Send 5-Minute urgent reminder mentioning participants right before Siege starts.
+ * Send concise 5-Minute redirect reminder pointing players to the SIEGE server.
  */
 async function send5MinuteReminder(client, siege) {
   const channel = client.channels.cache.get(siege.channel_id) ?? (await client.channels.fetch(siege.channel_id).catch(() => null));
   if (!channel || !channel.isTextBased()) return;
 
-  const snap = await getSiegeSnapshot(siege.message_id);
-  const participantIds = [...new Set([...snap.attending, ...snap.maybe].map((p) => p.user_id))];
-  const mentionsText = participantIds.length > 0 ? participantIds.map((id) => `<@${id}>`).join(" ") : `<@&${M3RGEEN_ROLE_ID}>`;
+  const siegeMessageUrl = await resolveSageSiegeUrl(Number(siege.siege_unix));
 
   const embed = new EmbedBuilder()
     .setColor(0xE74C3C)
-    .setTitle("⚔️ نداء الحرب العاجل | بقيت 5 دقائق فقط على انطلاق السيج! 🔥")
+    .setTitle("⚔️ بقيت 5 دقائق على انطلاق السيج!")
     .setDescription([
-      "🚨 **السيج حيبدأ بعد 5 دقائق! خلوكم متجمعين حول مدربع وجاهزين للانطلاق فوراً!**",
-      "",
-      `📍 **مكان التجمع:** \`قاعدة الأبيس جانب الكورة المتوهجة\``,
-      `🔊 **الروم الصوتي:** التجمع في **سيرفر التحالفات العربية** ([انتقال فوري للروم الصوتي](${SIEGE_ALLIANCE_INVITE_URL}))`,
       `⏰ **موعد البدء:** <t:${siege.siege_unix}:t> (<t:${siege.siege_unix}:R>)`,
-      "",
-      `👥 **المحاربون المشاركون (${snap.attending.length} مؤكد):**`,
-      mentionsText,
+      `🔊 **[انتقال فوري لسيرفر السيج](${SIEGE_ALLIANCE_INVITE_URL})**  •  📣 **[إعلان السيج](${siegeMessageUrl})**`,
     ].join("\n"))
     .setFooter({ text: "تحالف M3RGEEN • جيش المعرقين" })
     .setTimestamp();
 
   const originalMsg = await channel.messages.fetch(siege.message_id).catch(() => null);
   const payload = {
-    content: `⚔️ **تنبيه عاجل للمشاركين (5 دقائق على بدء السيج):**\n${mentionsText}`,
+    content: `<@&${M3RGEEN_ROLE_ID}>`,
     embeds: [embed],
-    allowedMentions: { parse: ["users", "roles"] },
+    allowedMentions: { roles: [M3RGEEN_ROLE_ID] },
   };
 
   if (originalMsg) {
@@ -814,31 +648,18 @@ export async function publishSiegeAnnouncement(
     return null;
   }
 
-  const attending = initialResponses.filter((r) => r.rsvp_status === "ATTENDING");
-  const maybe = initialResponses.filter((r) => r.rsvp_status === "MAYBE");
-  const absent = initialResponses.filter((r) => r.rsvp_status === "ABSENT");
-  const reminders = initialResponses.filter((r) => r.remind_me === true);
+  const siegeMessageUrl = await resolveSageSiegeUrl(siegeInfo.siegeUnix);
 
   const embed = buildSiegeAnnouncementEmbed({
     siegeUnix: siegeInfo.siegeUnix,
     gatheringUnix: siegeInfo.gatheringUnix,
     notes,
-    attending,
-    maybe,
-    absent,
-    remindCount: reminders.length,
-  });
-
-  const row = buildSiegeComponents({
-    attendingCount: attending.length,
-    maybeCount: maybe.length,
-    absentCount: absent.length,
-    remindCount: reminders.length,
+    siegeMessageUrl,
   });
 
   const sendPayload = {
     embeds: [embed],
-    components: [row],
+    components: [],
   };
 
   if (mentionRole && !isSample) {
@@ -856,29 +677,6 @@ export async function publishSiegeAnnouncement(
     notes,
     isSample,
   });
-
-  for (const item of initialResponses) {
-    await query(
-      `INSERT INTO aion2_siege_responses (
-        message_id, user_id, character_name, class_name, rsvp_status, remind_me, signup_order
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-      ON CONFLICT (message_id, user_id) DO UPDATE SET
-        character_name = EXCLUDED.character_name,
-        class_name = EXCLUDED.class_name,
-        rsvp_status = EXCLUDED.rsvp_status,
-        remind_me = EXCLUDED.remind_me,
-        signup_order = EXCLUDED.signup_order`,
-      [
-        sentMessage.id,
-        item.user_id,
-        item.character_name,
-        normalizeClassName(item.class_name),
-        item.rsvp_status || null,
-        Boolean(item.remind_me),
-        item.signup_order || null,
-      ]
-    );
-  }
 
   return sentMessage;
 }
@@ -960,21 +758,17 @@ async function ensureSiegeEventRow(message) {
 }
 
 async function refreshSiegeMessage(message, eventRow) {
-  const snap = await getSiegeSnapshot(message.id);
+  const siegeMessageUrl = await resolveSageSiegeUrl(Number(eventRow.siege_unix));
   const embed = buildSiegeAnnouncementEmbed({
     siegeUnix: Number(eventRow.siege_unix),
     gatheringUnix: Number(eventRow.gathering_unix),
     notes: eventRow.notes || null,
-    attending: snap.attending,
-    maybe: snap.maybe,
-    absent: snap.absent,
-    remindCount: snap.counts.remindCount,
+    siegeMessageUrl,
   });
 
-  const row = buildSiegeComponents(snap.counts);
   const editPayload = {
     embeds: [embed],
-    components: [row],
+    components: [],
   };
 
   if (message.attachments && message.attachments.size > 0) {
@@ -986,125 +780,12 @@ async function refreshSiegeMessage(message, eventRow) {
 
 export async function handleInteraction(interaction) {
   const customId = interaction.customId;
-  const messageId = interaction.message.id;
+  if (!customId?.startsWith("aion2_siege_")) return;
 
-  // Backward compatibility if an older announcement had the list button
-  if (customId === "aion2_siege_list") {
-    const attendees = await getAttendees(messageId);
-    if (attendees.length === 0) {
-      return interaction.reply({
-        content: "📋 **قائمة الحضور:** لا يوجد أي لاعبين مسجلين حضورهم حتى الآن.",
-        flags: 64,
-      });
-    }
-    const mentions = attendees.map((id, i) => `${i + 1}. <@${id}>`).join("\n");
-    return interaction.reply({
-      content: `📋 **قائمة الحضور المؤكدين (${attendees.length} لاعب):**\n\n${mentions}`,
-      flags: 64,
-    });
-  }
-
-  const rsvpButtonMap = {
-    aion2_siege_attend: "ATTENDING",
-    aion2_siege_maybe: "MAYBE",
-    aion2_siege_absent: "ABSENT",
-  };
-
-  const targetStatus = rsvpButtonMap[customId];
-  const isRemindBtn = customId === "aion2_siege_remind";
-  if (!targetStatus && !isRemindBtn) return;
-
-  await interaction.deferReply({ flags: 64 });
-  await initSiegeAlertDB();
-
-  const eventRow = await ensureSiegeEventRow(interaction.message);
-  const userId = interaction.user.id;
-  const { characterName, className } = await resolvePlayerProfile(userId, interaction.user, interaction.member);
-
-  const existingRes = await query(
-    `SELECT * FROM aion2_siege_responses WHERE message_id = $1 AND user_id = $2 LIMIT 1`,
-    [messageId, userId]
-  );
-  const existing = existingRes.rows[0] || null;
-
-  let replyText = "";
-
-  if (targetStatus) {
-    const isTogglingOff = existing?.rsvp_status === targetStatus;
-    const nextStatus = isTogglingOff ? null : targetStatus;
-
-    let nextOrder = existing?.signup_order || null;
-    if (nextStatus && !nextOrder) {
-      const maxRes = await query(
-        `SELECT COALESCE(MAX(signup_order), 0)::int AS max_ord FROM aion2_siege_responses WHERE message_id = $1`,
-        [messageId]
-      );
-      nextOrder = (maxRes.rows[0]?.max_ord || 0) + 1;
-    }
-
-    await query(
-      `INSERT INTO aion2_siege_responses (
-        message_id, user_id, character_name, class_name, rsvp_status, remind_me, signup_order, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, FALSE, $6, NOW())
-      ON CONFLICT (message_id, user_id) DO UPDATE SET
-        character_name = EXCLUDED.character_name,
-        class_name = EXCLUDED.class_name,
-        rsvp_status = EXCLUDED.rsvp_status,
-        signup_order = COALESCE(aion2_siege_responses.signup_order, EXCLUDED.signup_order),
-        updated_at = NOW()`,
-      [messageId, userId, characterName, className, nextStatus, nextOrder]
-    );
-
-    const emoji = CLASS_EMOJIS[className] || CLASS_EMOJIS.Other;
-    if (isTogglingOff) {
-      replyText = "⚠️ **تم إلغاء تسجيل حالتك الحالية في إعلان السيج.** يمكنك الاختيار مجدداً في أي وقت.";
-    } else if (nextStatus === "ATTENDING") {
-      replyText = `✅ **كفو يا \`${characterName}\`!** تم تسجيلك في **أنا معكم** تحت كلاس ${emoji} **${className}**.`;
-    } else if (nextStatus === "MAYBE") {
-      replyText = `🤔 **تم تسجيل حالتك كـ (يمكن أجي)** باسم \`${characterName}\` (${emoji} ${className}).`;
-    } else {
-      replyText = `❌ **تم تسجيل اعتذارك (ما أقدر أجي)** باسم \`${characterName}\`. شكراً لإبلاغنا مسبقاً!`;
-    }
-  } else if (isRemindBtn) {
-    const nextRemind = !(existing?.remind_me === true);
-
-    await query(
-      `INSERT INTO aion2_siege_responses (
-        message_id, user_id, character_name, class_name, remind_me, dm_reminded, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, FALSE, NOW())
-      ON CONFLICT (message_id, user_id) DO UPDATE SET
-        character_name = EXCLUDED.character_name,
-        class_name = EXCLUDED.class_name,
-        remind_me = EXCLUDED.remind_me,
-        dm_reminded = CASE WHEN EXCLUDED.remind_me = TRUE THEN FALSE ELSE aion2_siege_responses.dm_reminded END,
-        updated_at = NOW()`,
-      [messageId, userId, characterName, className, nextRemind]
-    );
-
-    if (nextRemind) {
-      let dmDelivered = false;
-      try {
-        await sendSiegeDmToUser(interaction.user, {
-          siegeUnix: Number(eventRow.siege_unix),
-          gatheringUnix: Number(eventRow.gathering_unix),
-          isScheduledAlert: false,
-        });
-        dmDelivered = true;
-      } catch (_) {}
-
-      replyText = dmDelivered
-        ? "🔔 **تم تفعيل زر التنبيه وأرسلت لك التفاصيل فوراً على الخاص (DM)!**\nسيصلك تذكير تلقائي آخر قبل السيج بساعتين ونصف (وقت التجمع)."
-        : "🔔 **تم تفعيل التنبيه لك!** لكن الخاص (DMs) لديك مغلق حالياً؛ يرجى فتح الرسائل الخاصة من السيرفر لتستلم تنبيه التجمع قبل السيج بساعتين ونصف.";
-    } else {
-      replyText = "🔕 **تم إلغاء تفعيل تنبيه الخاص للسيج.** يمكنك الضغط على الزر مجدداً في أي وقت.";
-    }
-  }
-
-  await refreshSiegeMessage(interaction.message, eventRow).catch((err) => {
-    console.warn("[aion2SiegeAlert] Failed to refresh siege embed:", err.message);
+  return interaction.reply({
+    content: `📣 **تم توحيد التسجيل وتنبيهات الحصار في سيرفر السيج فقط:**\n• [الانتقال لإعلان الحصار والتسجيل](${SAGE_ORDERS_CHANNEL_URL})\n• [دخول سيرفر السيج](${SIEGE_ALLIANCE_INVITE_URL})`,
+    flags: 64,
   });
-
-  return interaction.editReply({ content: replyText });
 }
 
 export default {

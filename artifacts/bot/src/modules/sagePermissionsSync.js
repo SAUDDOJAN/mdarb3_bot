@@ -71,7 +71,7 @@ export async function ensureAllianceMemberRole(guild) {
       name: "⚔️ ┃ Alliance Member",
       color: 0x2ecc71,
       hoist: true,
-      mentionable: true,
+      mentionable: false,
       position: targetPos,
       reason: "Automated base role for all accepted siege alliance members",
     });
@@ -111,7 +111,7 @@ export async function syncAllSagePermissions(guild) {
   // ─────────────────────────────────────────────────────────────────────────
   // A. Server-Level Role Permissions (Security & Moderation Control)
   // ─────────────────────────────────────────────────────────────────────────
-  // 1. Council (المستشارين): Timeout (ModerateMembers) ONLY. No Kick, No Ban.
+  // 1. Council (المستشارين): Timeout (ModerateMembers) + MentionEveryone. No Kick, No Ban.
   if (roles.council?.editable) {
     await roles.council.setPermissions(
       [
@@ -123,6 +123,7 @@ export async function syncAllSagePermissions(guild) {
         PermissionFlagsBits.AddReactions,
         PermissionFlagsBits.UseExternalEmojis,
         PermissionFlagsBits.UseExternalStickers,
+        PermissionFlagsBits.MentionEveryone,
         PermissionFlagsBits.Connect,
         PermissionFlagsBits.Speak,
         PermissionFlagsBits.MuteMembers,
@@ -131,12 +132,12 @@ export async function syncAllSagePermissions(guild) {
         PermissionFlagsBits.ManageMessages,
         PermissionFlagsBits.ModerateMembers, // Timeout capability
       ],
-      "Sage Security: Council Timeout only (No Kick/Ban)"
+      "Sage Security: Council Timeout & MentionEveryone (No Kick/Ban)"
     ).catch((err) => console.warn(`[SagePerms] Could not update Council permissions: ${err.message}`));
-    console.log("[SagePerms] ✅ Configured Council role: ModerateMembers (Timeout) enabled, Kick/Ban strictly disabled.");
+    console.log("[SagePerms] ✅ Configured Council role: ModerateMembers + MentionEveryone enabled, Kick/Ban strictly disabled.");
   }
 
-  // 2. Guild Leader: No Kick, No Ban, No Timeout. (ManageMessages granted per channel)
+  // 2. Guild Leader: MentionEveryone allowed. No Kick, No Ban, No Timeout. (ManageMessages granted per channel)
   if (roles.guildLeader?.editable) {
     await roles.guildLeader.setPermissions(
       [
@@ -147,14 +148,15 @@ export async function syncAllSagePermissions(guild) {
         PermissionFlagsBits.EmbedLinks,
         PermissionFlagsBits.AddReactions,
         PermissionFlagsBits.UseExternalEmojis,
+        PermissionFlagsBits.MentionEveryone,
         PermissionFlagsBits.Connect,
         PermissionFlagsBits.Speak,
       ],
-      "Sage Security: Guild Leader safe permissions"
+      "Sage Security: Guild Leader safe permissions + MentionEveryone"
     ).catch((err) => console.warn(`[SagePerms] Could not update Guild Leader permissions: ${err.message}`));
   }
 
-  // 3. Shotcaller: Tactical voice, Priority speaker, No Kick/Ban/Timeout
+  // 3. Shotcaller: Tactical voice, Priority speaker, No Kick/Ban/Timeout/MentionEveryone
   if (roles.shotcaller?.editable) {
     await roles.shotcaller.setPermissions(
       [
@@ -172,11 +174,11 @@ export async function syncAllSagePermissions(guild) {
         PermissionFlagsBits.DeafenMembers,
         PermissionFlagsBits.MoveMembers,
       ],
-      "Sage Security: Shotcaller tactical permissions"
+      "Sage Security: Shotcaller tactical permissions (No MentionEveryone)"
     ).catch((err) => console.warn(`[SagePerms] Could not update Shotcaller permissions: ${err.message}`));
   }
 
-  // 4. Alliance Member: Safe baseline permissions
+  // 4. Alliance Member: Safe baseline permissions (No MentionEveryone & not mentionable by regular members)
   if (roles.member?.editable) {
     await roles.member.setPermissions(
       [
@@ -193,8 +195,27 @@ export async function syncAllSagePermissions(guild) {
         PermissionFlagsBits.Stream,
         PermissionFlagsBits.UseVAD,
       ],
-      "Sage Security: Alliance Member baseline permissions"
+      "Sage Security: Alliance Member baseline permissions (No MentionEveryone)"
     ).catch((err) => console.warn(`[SagePerms] Could not update Member permissions: ${err.message}`));
+    if (roles.member.mentionable) {
+      await roles.member.setMentionable(false, "Restrict mass role mentions to Council & Guild Leaders").catch(() => {});
+    }
+  }
+
+  // 5. Ensure MentionEveryone is stripped from @everyone and all other non-privileged roles
+  const ALLOWED_MENTION_ROLE_IDS = new Set([ROLE_IDS.COUNCIL, ROLE_IDS.GUILD_LEADER]);
+  for (const r of guild.roles.cache.values()) {
+    if (r.managed || !r.editable || ALLOWED_MENTION_ROLE_IDS.has(r.id)) continue;
+    if (r.permissions.has(PermissionFlagsBits.Administrator, false)) continue;
+    if (r.permissions.has(PermissionFlagsBits.MentionEveryone, false)) {
+      await r.setPermissions(
+        r.permissions.remove(PermissionFlagsBits.MentionEveryone),
+        "Sage Security: Restrict MentionEveryone to Council & Guild Leaders only"
+      ).catch(() => {});
+    }
+    if (r.mentionable) {
+      await r.setMentionable(false, "Sage Security: Prevent regular members from mass-mentioning roles").catch(() => {});
+    }
   }
 
   // Helper to safely set overwrites on a channel or category

@@ -1,4 +1,4 @@
-import { EmbedBuilder } from "discord.js";
+import { AuditLogEvent, EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { handleGuildMemberTimeoutTransition } from "../modules/timeoutCleaner.js";
 
 const SAGE_GUILD_ID = "1507696012410749030";
@@ -17,14 +17,48 @@ export default {
       console.error("[TimeoutCleaner] Error in guildMemberUpdate hook:", timeoutErr);
     }
 
-    // ── 1. Isolation Protocol ──────────────────────────────────────────────────
-    if (newMember.guild.id !== SAGE_GUILD_ID) return;
+    // ── 1. Anti-Nickname Tamper Enforcement (M3RGEEN & SAGE) ─────────────────
+    try {
+      const isStaffOrAdmin =
+        newMember.permissions.has(PermissionFlagsBits.Administrator) ||
+        newMember.permissions.has(PermissionFlagsBits.ManageGuild) ||
+        newMember.permissions.has(PermissionFlagsBits.ManageNicknames);
 
-    // ── 2. Detect Onboarding / Rules Completion ────────────────────────────────
-    // When a member passes the membership screening or onboarding, pending becomes false
-    if (oldMember.pending === true && newMember.pending === false) {
+      if (!isStaffOrAdmin && oldMember.nickname !== newMember.nickname && newMember.nickname !== null) {
+        // Check Audit Log to allow nickname changes made by an Admin/Staff/Bot (executor !== target)
+        let changedByStaffOrBot = false;
+        try {
+          const auditLogs = await newMember.guild.fetchAuditLogs({
+            type: AuditLogEvent.MemberUpdate,
+            limit: 5,
+          });
+          const entry = auditLogs.entries.find(
+            (e) =>
+              e.targetId === newMember.id &&
+              Date.now() - e.createdTimestamp < 10000 &&
+              e.changes?.some((c) => c.key === "nick")
+          );
+          if (entry && entry.executorId && entry.executorId !== newMember.id) {
+            changedByStaffOrBot = true;
+          }
+        } catch (auditErr) {
+          console.warn(`[AntiTamper] Audit log check failed for ${newMember.id}:`, auditErr.message);
+        }
+
+        if (!changedByStaffOrBot) {
+          console.log(`[AntiTamper] Reverting unauthorized nickname for ${newMember.user.tag} (${newMember.id}) in ${newMember.guild.name}: "${newMember.nickname}" -> "${oldMember.nickname}"`);
+          await newMember.setNickname(oldMember.nickname ?? null, "AntiProfileTamper: Nickname changes are disabled").catch(err => {
+            console.warn(`[AntiTamper] Failed to revert nickname for ${newMember.id}:`, err.message);
+          });
+        }
+      }
+    } catch (tamperErr) {
+      console.error("[AntiTamper] Error in nickname guard:", tamperErr);
+    }
+
+    // ── 2. Detect Onboarding / Rules Completion (SAGE Alliance) ───────────────
+    if (newMember.guild.id === SAGE_GUILD_ID && oldMember.pending === true && newMember.pending === false) {
       try {
-
         // 2.2 Send Documentation Embed to Triage Channel
         const docChannel = newMember.guild.channels.cache.get(DOC_CHANNEL_ID) 
           ?? await newMember.guild.channels.fetch(DOC_CHANNEL_ID).catch(() => null);

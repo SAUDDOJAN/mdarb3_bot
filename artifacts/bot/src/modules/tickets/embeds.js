@@ -231,6 +231,7 @@ function formatActionName(action) {
     INFO_REQUESTED: "طلب معلومات إضافية من العضو",
     STATUS_CHANGED: "تحديث حالة التذكرة",
     CLOSED: "إغلاق التذكرة",
+    USER_SUMMONED: "استدعاء طرف معني",
   };
   return map[action] || action;
 }
@@ -281,7 +282,16 @@ export function buildTicketActionRows(ticket) {
       .setDisabled(isClosed)
   );
 
-  return [row1];
+  const row2 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("ticket_ctrl:summon_user")
+      .setLabel("استدعاء طرف / عضو")
+      .setEmoji("📢")
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(isClosed)
+  );
+
+  return [row1, row2];
 }
 
 /**
@@ -364,6 +374,12 @@ export function buildRegularLogsEmbed({ ticket, action, actorId, details = {} })
   }
   if (details.to) {
     embed.addFields({ name: "المحال إليه", value: `<@${details.to}>`, inline: true });
+  }
+  if (details.summonedUser) {
+    embed.addFields({ name: "العضو المستدعى", value: `<@${details.summonedUser}>`, inline: true });
+  }
+  if (details.summonReason) {
+    embed.addFields({ name: "سبب الاستدعاء", value: String(details.summonReason), inline: false });
   }
 
   return embed;

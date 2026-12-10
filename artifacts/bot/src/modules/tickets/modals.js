@@ -364,3 +364,35 @@ export function buildCloseTicketModal(ticketNumber) {
   modal.addComponents(new ActionRowBuilder().addComponents(reasonInput));
   return modal;
 }
+
+/**
+ * Modal to summon a user to the ticket with administrative warning.
+ */
+export function buildSummonUserModal(ticketNumber) {
+  const modal = new ModalBuilder()
+    .setCustomId("ticket_action_modal:summon_user")
+    .setTitle(`استدعاء طرف / عضو — #${ticketNumber}`.substring(0, 45));
+
+  const userInput = new TextInputBuilder()
+    .setCustomId("target_user")
+    .setLabel("معرف العضو أو اسم حسابه (ID / Username)")
+    .setStyle(TextInputStyle.Short)
+    .setPlaceholder("مثال: 861355983975874601 أو username")
+    .setRequired(true)
+    .setMaxLength(100);
+
+  const reasonInput = new TextInputBuilder()
+    .setCustomId("summon_reason")
+    .setLabel("سبب الاستدعاء وموضوع الشكوى/التحقيق")
+    .setStyle(TextInputStyle.Paragraph)
+    .setPlaceholder("مثال: الرد على البلاغ المسجل ضدك وتقديم التوضيحات...")
+    .setRequired(true)
+    .setMaxLength(1000);
+
+  modal.addComponents(
+    new ActionRowBuilder().addComponents(userInput),
+    new ActionRowBuilder().addComponents(reasonInput)
+  );
+
+  return modal;
+}

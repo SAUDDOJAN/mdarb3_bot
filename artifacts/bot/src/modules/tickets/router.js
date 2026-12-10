@@ -13,6 +13,7 @@ import {
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder,
   OverwriteType,
+  EmbedBuilder,
 } from "discord.js";
 import {
   TICKET_TYPES,
@@ -36,11 +37,13 @@ import {
   requestInfo,
   closeTicketAtomic,
   getTicketAuditLogs,
+  logTicketAction,
 } from "./db.js";
 import {
   buildTicketModal,
   buildRequestInfoModal,
   buildCloseTicketModal,
+  buildSummonUserModal,
 } from "./modals.js";
 import {
   buildLivingEmbed,
@@ -1091,6 +1094,12 @@ async function handleControlAction(interaction, action) {
     const modal = buildCloseTicketModal(ticket.ticket_number);
     return await interaction.showModal(modal);
   }
+
+  // 6. Summon User Action (Show Modal)
+  if (action === "summon_user") {
+    const modal = buildSummonUserModal(ticket.ticket_number);
+    return await interaction.showModal(modal);
+  }
 }
 
 /**
@@ -1226,10 +1235,10 @@ async function handleUserSelectAction(interaction, action) {
 }
 
 /**
- * Handle action modal submissions (request_info or close).
+ * Handle action modal submissions (request_info, close, or summon_user).
  */
 async function handleActionModalSubmission(interaction, action) {
-  if (action === "close") {
+  if (action === "close" || action === "summon_user") {
     await interaction.deferReply().catch(() => {});
   }
 
@@ -1248,6 +1257,143 @@ async function handleActionModalSubmission(interaction, action) {
       return await interaction.editReply({ content: auth.reason });
     }
     return await interaction.reply({ content: auth.reason, ephemeral: true });
+  }
+
+  if (action === "summon_user") {
+    const targetUserRaw = interaction.fields.getTextInputValue("target_user")?.trim();
+    const summonReason = interaction.fields.getTextInputValue("summon_reason")?.trim() || "طلب حضور رسمي للتحقيق ومتابعة التذكرة";
+
+    if (!targetUserRaw) {
+      return await interaction.editReply({ content: "❌ يرجى إدخال معرّف أو اسم العضو المراد استدعاؤه." });
+    }
+
+    // Resolve target member
+    let targetMember = null;
+    const cleanId = targetUserRaw.replace(/[^0-9]/g, "");
+    if (cleanId && cleanId.length >= 17 && cleanId.length <= 20) {
+      targetMember = interaction.guild.members.cache.get(cleanId) || 
+                     await interaction.guild.members.fetch(cleanId).catch(() => null);
+    }
+
+    if (!targetMember) {
+      // Search by username or display name in cache
+      const query = targetUserRaw.toLowerCase();
+      targetMember = interaction.guild.members.cache.find(m => 
+        m.user.username.toLowerCase() === query || 
+        (m.displayName && m.displayName.toLowerCase() === query)
+      );
+
+      if (!targetMember) {
+        const fetched = await interaction.guild.members.fetch({ query: targetUserRaw, limit: 1 }).catch(() => null);
+        if (fetched && fetched.size > 0) {
+          targetMember = fetched.first();
+        }
+      }
+    }
+
+    if (!targetMember) {
+      return await interaction.editReply({
+        content: `❌ لم يتم العثور على العضو \`${targetUserRaw}\` في السيرفر. يرجى التأكد من كتابة الآيدي (User ID) أو اسم المستخدم بدقة وتواجده داخل السيرفر.`,
+      });
+    }
+
+    if (targetMember.id === interaction.client.user.id) {
+      return await interaction.editReply({ content: "❌ لا يمكن استدعاء البوت إلى التذكرة." });
+    }
+
+    if (targetMember.id === ticket.owner_id) {
+      return await interaction.editReply({ content: `⚠️ العضو <@${targetMember.id}> هو صاحب التذكرة بالفعل وهو متواجد فيها.` });
+    }
+
+    // Grant channel access to the summoned member
+    await interaction.channel.permissionOverwrites.edit(targetMember.id, {
+      ViewChannel: true,
+      SendMessages: true,
+      AttachFiles: true,
+      ReadMessageHistory: true,
+      EmbedLinks: true,
+    }, { type: OverwriteType.Member }).catch(err => {
+      console.error("[TicketRouter] Failed to grant channel permission to summoned user:", err.message);
+    });
+
+    const channelUrl = `https://discord.com/channels/${interaction.guild.id}/${interaction.channel.id}`;
+    const formattedNumber = String(ticket.ticket_number).padStart(4, "0");
+
+    const summonEmbed = new EmbedBuilder()
+      .setColor(0xe74c3c)
+      .setTitle(`⚖️ إشعار استدعاء رسمي وتنبيه إداري — M3RGEEN`)
+      .setDescription(
+        `مرحباً <@${targetMember.id}>،\n\n` +
+        `تم استدعاؤك رسمياً من قِبل إدارة سيرفر **M3RGEEN** للمثول في التذكرة رقم **#${formattedNumber}** للرد على موضوع/بلاغ مسجل بحقك.\n\n` +
+        `📌 **سبب الاستدعاء / الموضوع:**\n${summonReason}\n\n` +
+        `⚠️ **تحذير إداري صارم:**\n` +
+        `يُرجى التوجه فوراً إلى التذكرة والتجاوب مع الإدارة. نلفت عنايتك إلى أن عدم التجاوب أو تجاهل هذا الاستدعاء يُعد إقراراً بالمخالفة، وسيتم تطبيق قوانين السيرفر والإجراءات التأديبية بحقك فوراً (بما في ذلك الطرد من الجيلد أو الحظر النهائي من السيرفر).\n\n` +
+        `🔗 **رابط التذكرة المباشر:**\n[اضغط هنا للدخول المباشر إلى التذكرة](${channelUrl})`
+      )
+      .addFields(
+        {
+          name: "🛡️ المستدعي",
+          value: `<@${interaction.user.id}>`,
+          inline: true,
+        },
+        {
+          name: "🎫 رقم التذكرة",
+          value: `#${formattedNumber}`,
+          inline: true,
+        }
+      )
+      .setFooter({ text: "إدارة M3RGEEN • نظام التذاكر والاستدعاء الإداري" })
+      .setTimestamp();
+
+    let dmSent = false;
+    try {
+      await targetMember.send({ embeds: [summonEmbed] });
+      dmSent = true;
+    } catch (dmErr) {
+      console.warn(`[TicketRouter] Could not DM summoned user ${targetMember.id}: ${dmErr.message}`);
+      dmSent = false;
+    }
+
+    const dmStatusNotice = dmSent
+      ? `✉️ **تم إرسال إشعار استدعاء رسمي على الخاص (DM) مصحوباً بالتحذير الإداري الصارم.**`
+      : `⚠️ **تنبيه:** تعذر إرسال رسالة الخاص (الـ DM مغلق لدى العضو)، يرجى تنبيهه أو منشنته في الشات العام.`;
+
+    await interaction.editReply({
+      content:
+        `📢 **استدعاء طرف معني في التذكرة**\n` +
+        `قام <@${interaction.user.id}> باستدعاء العضو <@${targetMember.id}> للمثول والتحقيق في هذه التذكرة.\n\n` +
+        `📌 **سبب الاستدعاء:**\n> ${summonReason}\n\n` +
+        `${dmStatusNotice}\n\n` +
+        `👉 مرحباً بك <@${targetMember.id}>، تم منحك صلاحيات التحدث في هذه القناة. يرجى التوضيح والرد هنا تجنباً لاتخاذ الإجراءات الإدارية بحقك.`,
+    });
+
+    // Log action to DB
+    await logTicketAction(ticket.id, "USER_SUMMONED", interaction.user.id, {
+      targetUserId: targetMember.id,
+      targetUsername: targetMember.user.username,
+      reason: summonReason,
+      dmSent,
+    });
+
+    // Update Living Embed
+    await updateLivingEmbed(interaction.channel, ticket, interaction.client);
+
+    // If regular ticket, log to regular logs channel
+    if (!ticket.is_confidential) {
+      const logEmbed = buildRegularLogsEmbed({
+        ticket,
+        action: "USER_SUMMONED",
+        actorId: interaction.user.id,
+        details: {
+          summonedUser: targetMember.id,
+          summonReason,
+        },
+      });
+      if (logEmbed) {
+        await logToRegularLogsChannel(interaction.guild, logEmbed);
+      }
+    }
+    return;
   }
 
   if (action === "request_info") {

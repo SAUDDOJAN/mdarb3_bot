@@ -71,6 +71,14 @@ export default {
         console.error("[VoiceStateUpdate] Error in handleLudraVoiceStateUpdate:", ludraVoiceErr);
       }
 
+      // Ludra Voice Crowd Reminder (>10 players)
+      try {
+        const { handleLudraVoiceReminder } = await import("../modules/ludraVoiceReminder.js");
+        await handleLudraVoiceReminder(oldState, newState);
+      } catch (ludraReminderErr) {
+        console.error("[VoiceStateUpdate] Error in handleLudraVoiceReminder:", ludraReminderErr);
+      }
+
         // ─── Mod Tracker Logic for Voice Move ────────────────
         if (newState.guild.id === "861355983975874601") {
            const { AuditLogEvent, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder } = await import("discord.js");
