@@ -1076,6 +1076,22 @@ export async function handleLudraStaticInteraction(interaction) {
   const param = parts[2];
   const extra = parts[3];
 
+  // ── Blacklist Gate (Block excluded users from all Ludra Static Team interactions) ──
+  try {
+    const blRes = await query(
+      `SELECT reason FROM ludra_blacklist WHERE discord_id = $1 LIMIT 1`,
+      [String(interaction.user.id)]
+    );
+    if (blRes.rows.length > 0) {
+      return interaction.reply({
+        content: `⛔ **${blRes.rows[0].reason || "تم منعكم من استخدام لودرا."}**`,
+        ephemeral: true,
+      });
+    }
+  } catch (blErr) {
+    console.warn("[LudraStaticTeams] Blacklist check warning:", blErr.message);
+  }
+
   // ── 1. Team Action Buttons (From Team Card or Leader Panel) ──────────────────
   if (
     action === "panel" ||
@@ -1957,6 +1973,17 @@ export async function handleLudraStaticInteraction(interaction) {
     let parsedDiscordId = null;
     const match = discordRaw.match(/\d{17,20}/);
     if (match) parsedDiscordId = match[0];
+
+    // Check Ludra Blacklist before allowing addition
+    const targetBlRes = await query(
+      `SELECT reason FROM ludra_blacklist WHERE ($1::text IS NOT NULL AND discord_id = $1) OR LOWER(character_name) = LOWER($2) LIMIT 1`,
+      [parsedDiscordId, charName]
+    ).catch(() => ({ rows: [] }));
+    if (targetBlRes.rows.length > 0) {
+      return safeEditReply(interaction, {
+        content: `⛔ **لا يمكن إضافة \`${charName}\` للفريق — اللاعب ممنوع من نظام لودرا:**\n• ${targetBlRes.rows[0].reason || "تم منعكم من استخدام لودرا."}`,
+      });
+    }
 
     // Verify player is registered in Ludra Raid Registration
     let regRes = await query(`

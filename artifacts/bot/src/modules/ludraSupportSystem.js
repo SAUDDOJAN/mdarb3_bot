@@ -432,6 +432,22 @@ export async function handleLudraSupportInteraction(interaction) {
   const param2 = parts[3];
   const param3 = parts[4];
 
+  // ── Blacklist Gate (Block excluded users from all Ludra Support / Faz3a interactions) ──
+  try {
+    const blRes = await query(
+      `SELECT reason FROM ludra_blacklist WHERE discord_id = $1 LIMIT 1`,
+      [String(interaction.user.id)]
+    );
+    if (blRes.rows.length > 0) {
+      return interaction.reply({
+        content: `⛔ **${blRes.rows[0].reason || "تم منعكم من استخدام لودرا."}**`,
+        ephemeral: true,
+      });
+    }
+  } catch (blErr) {
+    console.warn("[LudraSupport] Blacklist check warning:", blErr.message);
+  }
+
   // ── 0. Toggle My Weekly Clearance Status (Self-Service) ──
   if (action === "toggle_my_clear") {
     await interaction.deferReply({ ephemeral: true });
