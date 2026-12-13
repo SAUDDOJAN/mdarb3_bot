@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, AttachmentBuilder, PermissionFlagsBits } from "discord.js";
 import { query, pool } from "../database/index.js";
+import { getAion2MemberBlock, formatAion2MemberBlockMessage } from "./aion2MemberBlacklist.js";
 import fs from "fs";
 import path from "path";
 import { triggerAcceptanceAnnouncement, triggerMigrationAnnouncement } from "../tasks/aion2Announcer.js";
@@ -265,6 +266,22 @@ export async function reserveGlobalAcceptanceAtomic(clientDB, adminUserId, appId
 export async function handleInteraction(interaction) {
   if (!globalClient) globalClient = interaction.client;
   const customId = interaction.customId;
+
+  // Block blacklisted users from AION 2 registration / migration / role flows
+  const isAdminAction =
+    customId.startsWith("temp_aion2_remove_") ||
+    customId.startsWith("temp_aion2_fullreset_") ||
+    customId.startsWith("temp_aion2_global_accept_") ||
+    customId.startsWith("temp_aion2_global_reject_");
+  if (!isAdminAction) {
+    const block = await getAion2MemberBlock(interaction.user.id);
+    if (block) {
+      return interaction.reply({
+        content: formatAion2MemberBlockMessage(block.reason),
+        ephemeral: true,
+      });
+    }
+  }
 
   // --- Remove Member & Full Reset Slash Command Buttons ---
   if (customId.startsWith("temp_aion2_remove_cancel_")) {

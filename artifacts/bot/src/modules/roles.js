@@ -6,6 +6,7 @@ import {
   StringSelectMenuBuilder,
 } from "discord.js";
 import { query } from "../database/index.js";
+import { AION2_MEMBER_ROLE_ID, getAion2MemberBlock, formatAion2MemberBlockMessage } from "./aion2MemberBlacklist.js";
 
 export async function createRoleMenu(interaction) {
   const name = interaction.options.getString("name");
@@ -96,6 +97,13 @@ async function toggleRole(interaction, roleId) {
     await member.roles.remove(role);
     await interaction.editReply({ content: `Removed **${role.name}** from you.` });
   } else {
+    if (roleId === AION2_MEMBER_ROLE_ID) {
+      const block = await getAion2MemberBlock(member.id);
+      if (block) {
+        await interaction.editReply({ content: formatAion2MemberBlockMessage(block.reason) });
+        return;
+      }
+    }
     await member.roles.add(role);
     await interaction.editReply({ content: `Added **${role.name}** to you.` });
   }

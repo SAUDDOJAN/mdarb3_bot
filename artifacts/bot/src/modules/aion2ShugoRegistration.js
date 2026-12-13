@@ -11,6 +11,7 @@ import {
   PermissionFlagsBits
 } from "discord.js";
 import { query } from "../database/index.js";
+import { getAion2MemberBlock, formatAion2MemberBlockMessage } from "./aion2MemberBlacklist.js";
 import { scrapeProfile, classIconUrl } from "./scraper.js";
 import fs from "fs";
 import path from "path";
@@ -159,6 +160,13 @@ function getClassAttachment(className) {
 async function safeAddRoles(guild, userId, roleIds) {
   if (!guild || !userId) return;
   try {
+    if (roleIds.includes(ROLES.AION2_MEMBER)) {
+      const block = await getAion2MemberBlock(userId);
+      if (block) {
+        console.log(`[ShugoReg] Blocked role grant (${roleIds.join(", ")}) for blacklisted user ${userId}.`);
+        return;
+      }
+    }
     const member = await guild.members.fetch(userId).catch(() => null);
     if (!member) return;
     for (const rid of roleIds) {
@@ -233,6 +241,19 @@ export async function sendShugoTestPanel(interaction) {
 export async function handleShugoInteraction(interaction) {
   const customId = interaction.customId || "";
   const userId = interaction.user.id;
+
+  // Block blacklisted users from registering or acquiring AION 2 Member role
+  const isAdminReviewAction =
+    customId.startsWith("aion2_shugo_accept_") || customId.startsWith("aion2_shugo_reject_");
+  if (!isAdminReviewAction) {
+    const block = await getAion2MemberBlock(userId);
+    if (block) {
+      return interaction.reply({
+        content: formatAion2MemberBlockMessage(block.reason),
+        ephemeral: true,
+      });
+    }
+  }
 
   // ─────────────────────────────────────────────────────────────────────────────
   // STEP 1: Click Agree on Rules
