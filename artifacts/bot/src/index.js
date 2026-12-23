@@ -10,6 +10,7 @@ import { handleDungeonsApi } from "./api.js";
 import { initPush, handleChatPush } from "./services/push.js";
 import { handleYouTubeWebhook } from "./tasks/socialNotifier.js";
 import { handleMcpRequest } from "./mcp/index.js";
+import { handleGameNewsApi } from "./modules/gameNewsApi.js";
 
 import { createAuthHandler } from "./auth.js";
 const handleAuth = createAuthHandler({ client });
@@ -24,7 +25,7 @@ const server = http.createServer((req, res) => {
   // CORS Headers
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key");
 
   if (req.method === "OPTIONS") {
     res.writeHead(204);
@@ -42,6 +43,17 @@ const server = http.createServer((req, res) => {
   
   if (parsedUrl.pathname === "/api/youtube-webhook") {
     handleYouTubeWebhook(req, res, client);
+    return;
+  }
+
+  if (parsedUrl.pathname === "/api/game-news" || parsedUrl.pathname === "/api/game-news/test") {
+    handleGameNewsApi(req, res, parsedUrl, client).catch(err => {
+      console.error("[GameNewsAPI] Uncaught Error:", err);
+      if (!res.headersSent) {
+        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ success: false, error: "Internal Server Error" }));
+      }
+    });
     return;
   }
 
