@@ -693,8 +693,8 @@ export async function buildTeamEmbedAndComponents(teamNumber) {
   const members = membersRes.rows;
 
   const count = members.length;
-  // Team 10 has an administrative approval exception (معتمد 9/10)
-  const isException = team.team_number === 10;
+  // xRaeD's team (formerly Team 10, now Team 5) has an administrative approval exception
+  const isException = String(team.leader_discord_id) === "630772794543570964";
   const isFull = count >= 10 || isException;
 
   // Map members by slot for balanced 10-slot rendering (1..5 left, 6..10 right)
