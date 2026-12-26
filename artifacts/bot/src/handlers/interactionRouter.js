@@ -16,6 +16,7 @@ import * as social from "../modules/social.js";
 import * as guildwars2 from "../modules/guildwars2.js";
 import * as throneliberty from "../modules/throneliberty.js";
 import * as poe2 from "../modules/poe2.js";
+import * as gameSections from "../modules/gameSections.js";
 import * as aion2GlobalTemp from "../modules/aion2GlobalTemp.js";
 import * as aion2Confirmation from "../modules/aion2Confirmation.js";
 import * as aion2ShugoRegistration from "../modules/aion2ShugoRegistration.js";
@@ -54,6 +55,10 @@ const routers = {
   throne: throneliberty.handleInteraction,
   tl: throneliberty.handleInteraction,
   poe2: poe2.handleInteraction,
+  aac: gameSections.handleInteraction,
+  aas: gameSections.handleInteraction,
+  gw3: gameSections.handleInteraction,
+  co: gameSections.handleInteraction,
 };
 
 export async function route(interaction) {
