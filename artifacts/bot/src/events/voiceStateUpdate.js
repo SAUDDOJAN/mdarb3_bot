@@ -34,34 +34,20 @@ export default {
     // ───────────────────────────────────────────────────────────────────────
 
     try {
-      const { handleLfgVoiceJoin, handleLfgVoiceLeave, cleanUpEmptyLfg } = await import("../modules/dungeonLfg.js");
-
       if (joinedNew) {
         if (newState.channel) {
           await handleVoiceJoin(member, newState.channel);
-          await handleLfgVoiceJoin(member, newState.channel);
           await levelingVoiceJoin(member);
         }
       } else if (leftOld) {
         if (oldState.channel) await handleVoiceLeave(client, member, oldState.channel);
-        if (oldState.channelId) await handleLfgVoiceLeave(client, member, oldState.channelId);
         await levelingVoiceLeave(member);
-        if (oldState.channelId) await checkLfgChannelCleanup(client, oldState.channelId, cleanUpEmptyLfg);
       } else if (movedBetween) {
         if (oldState.channel) await handleVoiceLeave(client, member, oldState.channel);
-        if (oldState.channelId) await handleLfgVoiceLeave(client, member, oldState.channelId);
-        
         if (newState.channel) {
           await handleVoiceJoin(member, newState.channel);
-          await handleLfgVoiceJoin(member, newState.channel);
         }
-        
-        if (oldState.channelId) await checkLfgChannelCleanup(client, oldState.channelId, cleanUpEmptyLfg);
       }
-      
-      // AION2 Routing
-      const { handleAion2VoiceStateUpdate } = await import("../modules/aion2Lfg/handlers/voiceState.js");
-      await handleAion2VoiceStateUpdate(oldState, newState);
 
       // Ludra Static Teams Voice Routing
       try {

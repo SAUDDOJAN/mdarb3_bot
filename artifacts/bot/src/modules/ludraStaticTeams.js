@@ -40,7 +40,7 @@ const __dirname = path.dirname(__filename);
 // Config
 export const STATIC_TEAMS_CHANNEL_ID = "1567923394769326281"; // 👹┊ʟᴜᴅʀᴀ-ʀᴀɪᴅ・الفرق-الثابتة
 export const STATIC_LOG_CHANNEL_ID = "1567943675470942319";    // 👹┊ʟᴜᴅʀᴀ-ʀᴀɪᴅ・سجل-التغييرات
-export const STATIC_VOICE_CATEGORY_ID = "1552456426885087284"; // 🎙️︱Team Voice・رومات الفرق
+export const STATIC_VOICE_CATEGORY_ID = "1558946474916712538"; // 🪽 🪽 صوتيات آيون 2 🪽 🪽
 export const MAIN_GUILD_ID = process.env.MAIN_GUILD_ID || "861355983975874601";
 
 export const CLASS_EMOJIS = {

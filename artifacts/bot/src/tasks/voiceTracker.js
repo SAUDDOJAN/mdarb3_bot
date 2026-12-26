@@ -172,46 +172,4 @@ export function startVoiceTracker(client) {
       console.error("[VoiceTracker] Background check error:", e);
     }
   }, CHECK_INTERVAL_MS);
-
-  // ─── LFG Background Check (every 1 min) ──────────────────────────────────
-  setInterval(async () => {
-    try {
-      const { awardLfgPoints } = await import("../modules/dungeonLfg.js");
-      const res = await query(
-        `SELECT * FROM dungeon_vc_sessions 
-         WHERE left_at IS NULL AND points_awarded = FALSE`
-      );
-
-      for (const session of res.rows) {
-        const joinedAt = new Date(session.joined_at);
-        const durationMin = Math.floor((Date.now() - joinedAt) / 60000);
-        
-        if (durationMin >= 8) {
-          await awardLfgPoints(client, session.guild_id, session.user_id, session.lfg_group_id);
-          console.log(`[LFG:Voice] Background: Awarded 10pts to user ${session.user_id} for staying 8+ mins`);
-        }
-      }
-    } catch (e) {
-      console.error("[VoiceTracker] LFG Background check error:", e);
-    }
-  }, 60 * 1000);
-
-  // ─── LFG Expiration Cleanup (every 2 mins) ───────────────────────────────
-  setInterval(async () => {
-    try {
-      const { cleanUpEmptyLfg } = await import("../modules/dungeonLfg.js");
-      // Find groups that are not expired and were created > 59 mins ago
-      const res = await query(
-        `SELECT id FROM dungeon_lfg_groups 
-         WHERE status != 'expired' 
-           AND created_at <= NOW() - INTERVAL '59 minutes'`
-      );
-
-      for (const group of res.rows) {
-        await cleanUpEmptyLfg(client, group.id);
-      }
-    } catch (e) {
-      console.error("[VoiceTracker] LFG Expiration cleanup error:", e);
-    }
-  }, 2 * 60 * 1000);
 }

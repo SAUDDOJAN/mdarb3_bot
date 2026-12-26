@@ -43,7 +43,11 @@ const routers = {
   event: events.handleInteraction,
   mgmt: adminPanels.handleInteraction,
   static_team: staticTeams.handleInteraction,
-  lfg: dungeonLfg.handleLfgInteraction,
+  lfg: async (interaction) => {
+    if (!interaction.replied && !interaction.deferred) {
+      await interaction.reply({ content: "ℹ️ تم إلغاء نظام البحث عن المجموعات (LFG) نهائياً من السيرفر.", flags: 64 });
+    }
+  },
   alliance: alliance.handleInteraction,
   // ── Sage Alliance Controller (isolated to guild 1507696012410749030) ──
   sage: sageController.handleInteraction,
@@ -98,15 +102,8 @@ export async function route(interaction) {
   }
 
   if (customId.startsWith("aion2_lfg_")) {
-    try {
-      if (interaction.isModalSubmit()) {
-        await lfgModalRouter(interaction);
-      } else {
-        await lfgRouter(interaction);
-      }
-    } catch (err) {
-      console.error("[LFG Router] Error:", err);
-      if (!interaction.replied && !interaction.deferred) await interaction.reply({ content: "Error processing LFG action.", ephemeral: true });
+    if (!interaction.replied && !interaction.deferred) {
+      await interaction.reply({ content: "ℹ️ تم إلغاء نظام البحث عن المجموعات (LFG) نهائياً من السيرفر.", flags: 64 }).catch(() => {});
     }
     return;
   }
