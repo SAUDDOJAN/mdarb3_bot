@@ -41,9 +41,7 @@ export const EMPEROR_GUILD_ROLE_ID = "1555617021411065917"; // Emperor Guild (Ea
 export const AUTHORIZED_LIST_VIEWER_ROLE_IDS = [
   "1296028441690374155", // قائد المعرقين
   "1296029940520587264", // Admin
-  "1554242295384252427", // S-Admin
   "1548343903307178024", // AION 2 Guild Leader
-  "1555965433058693220", // 👑 Emperor Guild Leader
 ];
 
 // Eligibility & Classification Thresholds
@@ -2050,7 +2048,6 @@ export async function deployOrMigrateLudraPanels(client, targetChannelId = LUDRA
   if (options.sendOpeningMention && !announcementMessageId) {
     const announcementContent =
       `<@&${M3RGEEN_GUILD_ROLE_ID}>\n` +
-      `<@&${EMPEROR_GUILD_ROLE_ID}>\n` +
       `📢 **تم فتح التسجيل والفرز الرسمي لـ Ludra Raid (Hard 3000+ & Normal 2800+ & Easy 2800+)!**\n` +
       `يرجى اختيار الفئة المناسبة أدناه للتسجيل أو تحديث بيانات شخصيتك مباشرة عبر Shugo.gg.`;
 
@@ -2058,7 +2055,7 @@ export async function deployOrMigrateLudraPanels(client, targetChannelId = LUDRA
       content: announcementContent,
       allowedMentions: {
         parse: [],
-        roles: [M3RGEEN_GUILD_ROLE_ID, EMPEROR_GUILD_ROLE_ID],
+        roles: [M3RGEEN_GUILD_ROLE_ID],
       },
     });
     announcementMessageId = announcementMsg.id;

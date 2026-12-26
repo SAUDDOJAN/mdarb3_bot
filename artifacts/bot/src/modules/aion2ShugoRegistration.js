@@ -272,42 +272,23 @@ export async function handleShugoInteraction(interaction) {
     if (appRes.rows.length > 0 && (appRes.rows[0].guild_app_status !== null || appRes.rows[0].assigned_guild !== null)) {
       const app = appRes.rows[0];
 
-      // EXISTING EARLY ACCESS MEMBER
+      // EXISTING EARLY ACCESS MEMBER (Emperor Guild retired — route to AION 2 Community / M3RGEEN Global)
       if (app.guild_type === "EARLY_ACCESS") {
-        await safeAddRoles(interaction.guild, userId, [ROLES.AION2_MEMBER, ROLES.AION2_EARLY_ACCESS]);
-
-        // Check Guild Application & Membership State
-        if (app.assigned_guild === "EMPEROR" && app.guild_app_status === "ACCEPTED") {
-          return interaction.editReply({
-            content: `👑 **أهلاً بك مجدداً يا بطل!**\n\nأنت عضو معتمد بالفعل في مجتمع **AION 2 Early Access** ومسجل رسمياً في **Guild Emperor** 👑.`
-          });
-        }
-
-        if (app.guild_app_status === "PENDING" && app.guild_app_target === "EMPEROR") {
-          return interaction.editReply({
-            content: `⏳ **طلبك قيد المراجعة:**\n\nلديك طلب انضمام إلى **Guild Emperor** قيد المراجعة لدى قيادة القيلد حالياً.\nسيتم إشعارك فور اتخاذ القرار!`
-          });
-        }
-
-        // Available to apply (null or REJECTED)
-        const isReapply = app.guild_app_status === "REJECTED";
-        const promptText = isReapply
-          ? `👋 **مرحباً بك مجدداً <@${userId}>!**\n\nعضويتك في مجتمع **AION 2 Early Access** مفعلة وسارية.\n\n👑 **هل ترغب بإعادة التقديم على Guild Emperor على سيرفر Zikel؟**`
-          : `👋 **مرحباً بك مجدداً <@${userId}>!**\n\nعضويتك في مجتمع **AION 2 Early Access** مفعلة وسارية.\n\n👑 **هل ترغب بالانضمام إلى Guild Emperor على سيرفر Zikel؟**`;
+        await safeAddRoles(interaction.guild, userId, [ROLES.AION2_MEMBER]);
 
         const row = new ActionRowBuilder().addComponents(
           new ButtonBuilder()
-            .setCustomId("aion2_shugo_emperor_apply")
-            .setLabel("⚔️ نعم، أرغب بالانضمام")
+            .setCustomId("aion2_shugo_global_guild_apply")
+            .setLabel("⚔️ التقديم على Guild M3RGEEN")
             .setStyle(ButtonStyle.Success),
           new ButtonBuilder()
-            .setCustomId("aion2_shugo_emperor_decline")
-            .setLabel("🛡️ لا، أريد اللعب مع المجتمع فقط")
+            .setCustomId("aion2_shugo_global_guild_decline")
+            .setLabel("🛡️ أريد اللعب مع المجتمع فقط")
             .setStyle(ButtonStyle.Secondary)
         );
 
         return interaction.editReply({
-          content: promptText,
+          content: `👋 **مرحباً بك مجدداً <@${userId}>!**\n\nعضويتك في مجتمع **AION 2** مفعلة وسارية.\n\n🌍 **هل ترغب بالتقديم على Guild M3RGEEN؟**`,
           components: [row]
         });
       }
@@ -581,18 +562,18 @@ export async function handleShugoInteraction(interaction) {
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // EMPEROR RESPONSES
+  // EMPEROR RESPONSES (Retired)
   // ─────────────────────────────────────────────────────────────────────────────
-  if (customId === "aion2_shugo_emperor_decline") {
+  if (customId === "aion2_shugo_emperor_decline" || customId === "aion2_shugo_emperor_apply") {
     await interaction.deferUpdate();
     return interaction.editReply({
-      content: `✅ **تم تثبيت عضويتك في مجتمع AION 2 Early Access.**\n\nيمكنك الآن المشاركة في الفعاليات واستخدام نظام LFG واللعب مع مجتمع المعرقين.\nإذا رغبت بالانضمام إلى Emperor لاحقاً، يمكنك التقديم في أي وقت عبر لوحة التسجيل.`,
+      content: `ℹ️ **تم إلغاء قيلد Emperor نهائياً من السيرفر.**\nعضويتك في مجتمع **AION 2** مستمرة بشكل طبيعي ويمكنك التقديم على **Guild M3RGEEN** عبر بوابة التسجيل.`,
       components: []
     });
   }
 
-  // User wants Emperor -> Validate Pending / Accepted first
-  if (customId === "aion2_shugo_emperor_apply") {
+  // Legacy disabled branch preserved for syntax compatibility
+  if (false && customId === "aion2_shugo_emperor_apply_disabled") {
     await interaction.deferUpdate();
 
     // Protection: check if already pending or accepted in Emperor
